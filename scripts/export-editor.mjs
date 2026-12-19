@@ -19,7 +19,7 @@ const ui = "components/ui/ui-builder/internal/";
 function section(file, start, end) {
 	const source = read(file);
 	const from = source.indexOf(start);
-	const to = source.indexOf(end, from + start.length);
+	const to = end ? source.indexOf(end, from + start.length) : source.length;
 	if (from < 0 || to < 0) throw Error("Check upstream " + file + " " + start);
 	return source.slice(from, to);
 }
@@ -54,6 +54,40 @@ for (const name of [
 	write(name.split("/").at(-1) + ".tsx", source);
 }
 write("use-dnd-sensors.ts", read(lib + "hooks/use-dnd-sensors.ts"));
+write("shortcut-registry.ts", read(lib + "shortcuts/shortcut-registry.ts"));
+const keyboard = "hooks/use-keyboard-shortcuts.tsx";
+write(
+	"use-keyboard-shortcuts.ts",
+	section(keyboard, "import { useEffect }", "      combinations.forEach") +
+		`      if (event.isComposing || (event.key !== "Escape" && (event.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]"))) return;
+` +
+		section(keyboard, "      combinations.forEach"),
+);
+// 通过参数接入宿主文档，滚动由 dnd-kit 负责。
+const dnd = lib + "hooks/use-dnd-event-handlers.ts";
+write(
+	"use-dnd-event-handlers.ts",
+	section(dnd, "import { useCallback }", "import { useLayerStore }") +
+		`import {findAllParentLayersRecursive, type ComponentLayer} from "./layer-utils.ts";
+interface UseDndEventHandlersProps {
+  pages: ComponentLayer[];
+  moveLayer: (id: string, parent: string, position: number) => void;
+  addComponentLayer: (component: string, parent: string, position: number) => void;
+  stopAutoScroll?: () => void;
+` +
+		section(
+			dnd,
+			"  setActiveLayerId:",
+			"  const moveLayer = useLayerStore",
+		).replace(
+			"  stopAutoScroll,",
+			"  pages, moveLayer, addComponentLayer, stopAutoScroll,",
+		) +
+		section(dnd, "  // Helper function to check").replaceAll(
+			"stopAutoScroll();",
+			"stopAutoScroll?.();",
+		),
+);
 const schema = lib + "store/schema-utils.ts";
 write(
 	"schema-utils.ts",
@@ -81,7 +115,11 @@ export type ComponentLayer = {id:string,type:string,name?:string,props:Record<st
 export type ComponentRegistry = Record<string,{schema:ZodObject,defaultChildren?:ComponentLayer[],fieldOverrides?:Record<string,(layer:ComponentLayer)=>string>}>
 ` +
 		section(layers, "export const visitLayer", "export const countLayers") +
-		section(layers, "export const addLayer", "export const findAllParent") +
+		section(
+			layers,
+			"export const addLayer",
+			"export const findLayerRecursive",
+		) +
 		section(
 			layers,
 			"export const findLayerRecursive",
