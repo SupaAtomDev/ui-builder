@@ -42,7 +42,11 @@ function declaration(root, name) {
 	return find(
 		root,
 		(node) => {
-			if (ts.isFunctionDeclaration(node) || ts.isInterfaceDeclaration(node))
+			if (
+				ts.isFunctionDeclaration(node) ||
+				ts.isInterfaceDeclaration(node) ||
+				ts.isTypeAliasDeclaration(node)
+			)
 				return node.name?.text === name;
 			if (!ts.isVariableStatement(node)) return false;
 			const binding = node.declarationList.declarations[0].name;
@@ -71,7 +75,52 @@ function edit(source, changes) {
 }
 write("LICENSE", read("LICENSE"));
 write("utils.ts", read("lib/utils.ts"));
+// 使用图表容器，提示框和图例使用 Recharts 当前公开接口。
+write(
+	"chart.tsx",
+	[
+		'import * as React from "react"',
+		'import * as RechartsPrimitive from "recharts"',
+		'import {cn} from "./utils"',
+		select(
+			"components/ui/chart.tsx",
+			"THEMES",
+			"ChartConfig",
+			"ChartContextProps",
+			"ChartContext",
+			"ChartContainer",
+			"ChartStyle",
+		),
+		"export { ChartContainer }",
+	].join("\n"),
+);
+// 页面侧栏只使用导航子组件，避免挂载应用级快捷键和持久化逻辑。
+const navigation = [
+	"SidebarGroup",
+	"SidebarGroupLabel",
+	"SidebarMenu",
+	"SidebarMenuItem",
+];
+write(
+	"sidebar.tsx",
+	[
+		'import * as React from "react"',
+		'import { Slot } from "@radix-ui/react-slot"',
+		'import { cn } from "./utils"',
+		select("components/ui/sidebar.tsx", ...navigation),
+		"export { " + navigation.join(", ") + " }",
+	].join("\n"),
+);
 for (const name of [
+	"aspect-ratio",
+	"breadcrumb",
+	"calendar",
+	"date-picker",
+	"empty",
+	"item",
+	"kbd",
+	"popover",
+	"separator",
 	"button",
 	"input",
 	"ui-builder/internal/components/name-edit",
